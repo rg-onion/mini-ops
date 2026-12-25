@@ -643,9 +643,6 @@ async fn terminate_and_reap(child: &mut Child, process_group: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs::OpenOptions;
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static NEXT_TEST_DIR: AtomicU64 = AtomicU64::new(0);
@@ -665,14 +662,20 @@ mod tests {
             ));
             std::fs::create_dir(&directory).expect("test directory should be created");
             let path = directory.join("probe");
-            let mut file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o700)
-                .open(&path)
-                .expect("test executable should be created");
-            writeln!(file, "#!/bin/sh\n{body}").expect("test executable should be written");
-            file.sync_all().expect("test executable should be synced");
+            // Write from a child process: a write descriptor opened here could be
+            // inherited by a probe forked in a parallel test, and running the
+            // script would then fail with ETXTBSY.
+            let status = std::process::Command::new("/bin/sh")
+                .args([
+                    "-c",
+                    r#"umask 077 && printf '#!/bin/sh\n%s\n' "$2" > "$1" && chmod 700 "$1""#,
+                    "mini-ops-fixture",
+                ])
+                .arg(&path)
+                .arg(body)
+                .status()
+                .expect("test executable writer should start");
+            assert!(status.success(), "test executable should be written");
             Self { directory, path }
         }
 
