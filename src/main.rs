@@ -347,6 +347,8 @@ async fn main() {
     let metrics_retention_hours = retention_config.metrics_retention_hours;
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(std::time::Duration::from_secs(60));
+        // Burst catch-up ticks would count one CPU reading as several samples.
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut next_metrics_cleanup_at = 0_i64;
         let mut cpu_critical = metrics::SustainedThreshold::new(
             metrics::CPU_ALERT_THRESHOLD_PERCENT,
