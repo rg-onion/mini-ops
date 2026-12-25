@@ -232,7 +232,7 @@ function CertificateTargetRow({
 
     return (
         <TableRow>
-            <TableCell className="min-w-[190px] align-top lg:min-w-[230px]">
+            <TableCell className="min-w-[190px] align-top [overflow-wrap:anywhere]">
                 <div className="font-medium">{target.label}</div>
                 <div className="mt-1 font-mono text-xs text-muted-foreground">{tlsEndpoint}</div>
                 {target.connect_host !== target.server_name && (
@@ -242,9 +242,9 @@ function CertificateTargetRow({
                 )}
                 <div className="mt-1 font-mono text-[11px] text-muted-foreground/80">{target.target_id}</div>
             </TableCell>
-            <TableCell className="min-w-[170px] align-top"><ExpiryCell observation={observation} /></TableCell>
-            <TableCell className="min-w-[190px] align-top"><IdentityCell observation={observation} /></TableCell>
-            <TableCell className="min-w-[190px] align-top text-sm">
+            <TableCell className="min-w-[140px] align-top"><ExpiryCell observation={observation} /></TableCell>
+            <TableCell className="min-w-[180px] align-top"><IdentityCell observation={observation} /></TableCell>
+            <TableCell className="min-w-[155px] align-top text-sm">
                 <div>{checkedAt ?? t("security.certificates.not_checked")}</div>
                 {observation?.last_success_at !== null && observation?.last_success_at !== undefined && (
                     <div className="mt-1 text-xs text-muted-foreground">
@@ -259,7 +259,7 @@ function CertificateTargetRow({
                     </div>
                 )}
             </TableCell>
-            <TableCell className="min-w-[230px] align-top text-sm">
+            <TableCell className="min-w-[170px] align-top text-sm">
                 <ul className="space-y-1 text-muted-foreground">
                     {remediationKeys(observation).map(key => (
                         <li key={key}>{t(`security.certificates.remediation.${key}`)}</li>
@@ -403,7 +403,7 @@ export function CertificateMonitoringCard() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead className="min-w-[190px] lg:min-w-[230px]">
+                                        <TableHead className="min-w-[190px]">
                                             {t("security.certificates.target")}
                                         </TableHead>
                                         <TableHead>{t("security.certificates.expiry_title")}</TableHead>
