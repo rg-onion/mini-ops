@@ -1,41 +1,66 @@
-# 🚀 Mini-Ops
+# Mini-Ops
 
-[![Ru](https://img.shields.io/badge/lang-ru-blue.svg)](README.ru.md)
-[![En](https://img.shields.io/badge/lang-en-red.svg)](README.md)
+[![CI](https://github.com/rg-onion/mini-ops/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/rg-onion/mini-ops/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/rg-onion/mini-ops)](https://github.com/rg-onion/mini-ops/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+English | [Русский](README.ru.md)
 
-![Rust](https://img.shields.io/badge/backend-Rust-orange?style=for-the-badge&logo=rust)
-![React](https://img.shields.io/badge/frontend-React-blue?style=for-the-badge&logo=react)
-![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)
-![Docker](https://img.shields.io/badge/docker-ready-2496ED?style=for-the-badge&logo=docker)
+Mini-Ops is a self-hosted web panel for people who look after their own Linux
+servers: it shows metrics, Docker containers and logs, audits security settings,
+and checks the TLS certificates your services actually present.
 
-**Mini-Ops** is a lightweight self-hosted ops panel for VPS servers.  
-Backend: **Rust** (Axum), Frontend: **React** (Vite, embedded into the binary at build time).
+![Mini-Ops security page: two open security events and a table of three TLS endpoints with expiry, hostname and trust results](docs/images/security-page.png)
 
-> "Your personal DevOps engineer that fits in a single binary."
+*Security page with demo data: one certificate expires in 11 days, another does
+not match its hostname.*
 
----
+## TLS certificate checks
 
-## ✨ Features
+Mini-Ops connects to the endpoints you list (up to 32) and checks what each one
+presents: expiry date, hostname match, and chain trust.
 
-- **📦 Single service deployment**: one backend binary serves API + embedded frontend build.
-- **🐳 Docker Management**: list/start/stop/restart containers, stream container logs.
-- **🛡️ Security Auditor**:
-  - **SSH Monitoring**: Telegram alerts on login (PAM hook).
-  - **Hardening Checks**: Audits SSH config, Fail2Ban status, UFW firewall, and listening ports.
-  - **Truthful Posture**: Separates confirmed findings and recommendations from partial audit coverage.
-  - **Sensitive-File Integrity**: opt-in, low-privilege drift detection with a local private baseline.
-  - **TLS Certificate Monitoring**: opt-in checks for up to 32 explicitly configured served endpoints; no filesystem or private-key discovery.
-  - **Trusted IPs**: Whitelist management for secure access.
-- **📊 System Monitoring**: current CPU, RAM, and disk capacity plus
-  [bounded metrics history](docs/METRICS_HISTORY.md) from one hour to seven days.
-- **🔔 Alerts**: Telegram alerts for CPU and disk thresholds + security state changes.
-- **☁️ Fleet Observation Push**: optional, outbound-only v1 projection of minimized system, security, and certificate state to an operator-controlled Hub.
-- **🌍 Localization**: Full support for English and Russian languages.
+- Thresholds follow the certificate lifetime. A 90-day certificate becomes a
+  warning 18 days before expiry and critical 7 days before.
+- An endpoint that could not be checked is shown as unknown, never as healthy.
+- Telegram gets a message when a problem appears, gets worse, or is resolved,
+  not on every check.
+- It does not search the disk for certificates or read private keys.
 
----
+The checks are off by default. Setup:
+[docs/SECURITY.md](docs/SECURITY.md#tls-certificate-monitoring).
 
-## 🚀 Quick Start
+## Server changes with a dry run and rollback
+
+- `DEPLOY_DRY_RUN=1` validates the configuration and prints the plan. Nothing is
+  built, and no connection to the server is made.
+- The installer takes a snapshot before replacing files. If the new version
+  fails its health checks, it restores the previous files and state.
+- Firewall (UFW) changes are a separate opt-in. A rollback timer is armed on the
+  server before the first rule changes, and the change is kept only after a new,
+  independent SSH connection succeeds.
+
+Details: [docs/DEPLOY.md](docs/DEPLOY.md#managed-bootstrap).
+
+## Other features
+
+- **Metrics**: current CPU, RAM, and disk usage, plus
+  [history](docs/METRICS_HISTORY.md) from one hour to seven days.
+- **Docker**: list, start, stop, and restart containers; stream their logs.
+- **Security audit**: SSH configuration, Fail2Ban, UFW, listening ports, Docker.
+  Confirmed risks are shown separately from checks that could not be completed.
+- **File integrity**: opt-in detection of changes in sensitive system files.
+- **SSH logins**: Telegram alerts through a PAM hook, with a list of trusted IPs
+  that do not trigger alerts.
+- **Alerts**: Telegram messages for CPU and disk thresholds and security changes.
+- **Fleet push**: optional, outbound-only reporting of a minimized state to a Hub
+  you run yourself.
+- **Interface**: English and Russian.
+
+The backend is Rust (Axum). The React frontend is embedded into the binary at
+build time, so there is one service to run.
+
+## Quick Start
 
 ### 1. Installation
 
@@ -91,17 +116,13 @@ The shipped unit keeps code/config root-owned, stores mutable state under
 `UMask=0077`, `ProtectSystem=strict`, and `ProtectHome=true`. See the exact
 installation and verification commands in [docs/DEPLOY.md](docs/DEPLOY.md).
 
----
-
-## 🌐 Networking Modes
+## Networking Modes
 
 - **Default**: the application listens on `127.0.0.1:3000`.
 - **External access**: configure TLS and a reverse proxy, VPN, tunnel, or
   private network separately. Do not expose `3000` directly.
 
----
-
-## 🛠 Development
+## Development
 
 ### Prerequisites
 - **Rust** (`1.93.0`)
@@ -124,9 +145,7 @@ installation and verification commands in [docs/DEPLOY.md](docs/DEPLOY.md).
    cargo run
    ```
 
----
-
-## 🔒 Security
+## Security
 
 Mini-Ops is designed with security in mind:
 - **Internal PAM Token**: SSH alert integration uses a random token generated
@@ -137,7 +156,9 @@ Mini-Ops is designed with security in mind:
 
 Production recommendations:
 - Put Mini-Ops behind HTTPS reverse proxy (Nginx/Caddy/Cloudflare Tunnel).
-- Avoid exposing port `8090` publicly without TLS.
+- Do not expose ports `3000` or `8090` publicly without TLS. `3000` is the
+  application itself, on loopback only; `8090` is the default port of the optional
+  Nginx site in front of it (`DEPLOY_NGINX_PORT`).
 - Run service as dedicated non-root user whenever possible.
 - Perform upgrades through the documented host deployment workflow with a
   verified artifact, backup, rollback point, and post-change health checks.
@@ -152,12 +173,10 @@ boundary, and receiver contract are documented in
 
 Documentation index: [docs/README.md](docs/README.md)
 
----
-
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
-## 📄 License
+## License
 
 This project is licensed under the [MIT License](LICENSE).
